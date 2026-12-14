@@ -1,0 +1,11 @@
+# Tränade modeller (binary-artefakter, tränas om med: python3 svea.py träna)
+modeller/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Editorer/system
+.DS_Store
+*.swp
