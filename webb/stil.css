@@ -1,129 +1,253 @@
-:root {
-  --blå: #4ea8ff;
-  --guld: #ffd166;
-  --grön: #6ee7a8;
-  --rosa: #ff7eb6;
-  --bg: #060a14;
-  --panel: rgba(10, 16, 30, 0.82);
-  --kant: rgba(120, 160, 255, 0.25);
-  --text: #e8eefc;
-  --dov: #93a4c8;
+/* ================================================================
+   Magiska Rutor – stil (Magic Tiles 3-inspirerat vinterdesign)
+   ================================================================ */
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #31346f;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
-
-html, body { height: 100%; overflow: hidden; }
-
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+canvas#spel {
+  position: fixed;
+  inset: 0;
+  display: block;
+  touch-action: none;
 }
 
-#3d { position: fixed; inset: 0; display: block; }
+.gömd { display: none !important; }
 
-/* ---------- topp ---------- */
-#toppen {
-  position: fixed; top: 0; left: 0; right: 0;
-  padding: 14px 20px 10px;
-  display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start;
-  justify-content: space-between;
-  background: linear-gradient(180deg, rgba(4,8,18,.92), rgba(4,8,18,0));
-  pointer-events: none; z-index: 5;
-}
-.rubrik h1 {
-  font-size: 30px; letter-spacing: 10px; font-weight: 800;
-  background: linear-gradient(90deg, var(--blå), var(--guld));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.rubrik p { color: var(--dov); font-size: 12.5px; margin-top: 2px; }
+/* ===================== HUD ===================== */
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+#hud button { pointer-events: auto; }
 
-.brickor { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.bricka {
-  background: var(--panel); border: 1px solid var(--kant);
-  border-radius: 10px; padding: 6px 12px; text-align: right;
+#tillbaka {
+  position: absolute; top: 14px; left: 14px;
+  background: rgba(255,255,255,0.16);
+  border: 2px solid rgba(255,255,255,0.35);
+  color: #fff; font-weight: 800; font-size: 15px;
+  padding: 8px 14px; border-radius: 999px; cursor: pointer;
   backdrop-filter: blur(6px);
 }
-.bricka b { display: block; font-size: 16px; color: var(--guld); font-variant-numeric: tabular-nums; }
-.bricka span { font-size: 10.5px; color: var(--dov); text-transform: uppercase; letter-spacing: .06em; }
+#tillbaka:hover { background: rgba(255,255,255,0.28); }
 
-/* ---------- chatt ---------- */
-#chatt {
-  position: fixed; top: 86px; right: 16px; width: min(360px, 92vw);
-  bottom: 130px; z-index: 6;
-  background: var(--panel); border: 1px solid var(--kant);
-  border-radius: 14px; display: flex; flex-direction: column;
-  backdrop-filter: blur(10px); box-shadow: 0 12px 40px rgba(0,0,0,.45);
+#lantitel {
+  position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+  font-weight: 700; font-size: 15px; opacity: 0.85;
+  max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.4);
 }
-#chatt h2 {
-  font-size: 14px; padding: 12px 14px 8px; letter-spacing: .04em;
-  border-bottom: 1px solid rgba(120,160,255,.15);
-}
-.punkt {
-  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-  background: var(--grön); margin-left: 6px;
-  box-shadow: 0 0 8px var(--grön); animation: blinka 2s infinite;
-}
-@keyframes blinka { 50% { opacity: .35; } }
 
-#meddelanden {
-  flex: 1; overflow-y: auto; padding: 10px 12px;
-  display: flex; flex-direction: column; gap: 8px;
-  scrollbar-width: thin;
+#progress {
+  position: absolute; top: 46px; left: 50%; transform: translateX(-50%);
+  width: min(340px, 62vw); height: 16px;
 }
-.m { max-width: 88%; padding: 8px 11px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; }
-.m.svea { background: rgba(78,168,255,.14); border: 1px solid rgba(78,168,255,.3); align-self: flex-start; border-bottom-left-radius: 4px; }
-.m.jag  { background: rgba(255,209,102,.13); border: 1px solid rgba(255,209,102,.3); align-self: flex-end; border-bottom-right-radius: 4px; }
-.m.system { align-self: center; background: none; color: var(--dov); font-size: 12px; }
-.skriver { align-self: flex-start; color: var(--dov); font-size: 12.5px; font-style: italic; padding: 4px 8px; }
+#progressbak {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.35);
+  border: 2px solid rgba(255,255,255,0.5);
+  border-radius: 999px;
+  overflow: hidden;
+}
+#framsteg {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 0%;
+  background: linear-gradient(90deg, #ffd76a, #ffef9e);
+  border-radius: 999px;
+  transition: width 0.15s linear;
+}
+.pstj {
+  position: absolute; top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 20px; line-height: 1;
+  color: rgba(255,255,255,0.35);
+  text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+}
+.pstj.tänd { color: #ffd76a; filter: drop-shadow(0 0 6px rgba(255,215,106,0.9)); }
 
-#förslag { display: flex; gap: 6px; padding: 6px 12px; flex-wrap: wrap; }
-#förslag button {
-  background: rgba(110,231,168,.1); color: var(--grön);
-  border: 1px solid rgba(110,231,168,.35); border-radius: 999px;
-  font-size: 11.5px; padding: 4px 10px; cursor: pointer;
+#poang {
+  position: absolute; top: 12px; right: 16px;
+  font-size: 30px; font-weight: 900;
+  text-shadow: 0 3px 8px rgba(0,0,0,0.45);
+  letter-spacing: 0.5px;
 }
-#förslag button:hover { background: rgba(110,231,168,.22); }
+#hjartan {
+  position: absolute; top: 52px; right: 18px;
+  font-size: 22px; letter-spacing: 3px;
+  text-shadow: 0 2px 5px rgba(0,0,0,0.5);
+}
+#kombo {
+  position: absolute; top: 96px; left: 50%; transform: translateX(-50%);
+  font-size: 26px; font-weight: 900; color: #ffe27a;
+  text-shadow: 0 3px 8px rgba(0,0,0,0.5);
+  opacity: 0; transition: opacity 0.15s;
+}
+#kombo:not(:empty) { opacity: 1; animation: komboPop 0.18s ease-out; }
+@keyframes komboPop { from { transform: translateX(-50%) scale(1.35); } to { transform: translateX(-50%) scale(1); } }
 
-#chattform { display: flex; gap: 8px; padding: 10px 12px 12px; }
-#inmatning {
-  flex: 1; background: rgba(4,8,18,.7); color: var(--text);
-  border: 1px solid var(--kant); border-radius: 9px; padding: 9px 11px;
-  font-size: 13.5px; outline: none;
+#stjarnaPopup {
+  position: absolute; top: 38%; left: 50%; transform: translateX(-50%);
+  font-size: 54px; letter-spacing: 8px; pointer-events: none;
 }
-#inmatning:focus { border-color: var(--blå); box-shadow: 0 0 0 2px rgba(78,168,255,.2); }
-#skicka {
-  background: linear-gradient(135deg, var(--blå), #2f6fe0); color: #fff;
-  border: 0; border-radius: 9px; padding: 0 16px; font-size: 13.5px;
-  font-weight: 600; cursor: pointer;
+#stjarnaPopup.visa { animation: stjarnaUpp 0.9s ease-out forwards; }
+@keyframes stjarnaUpp {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.4); }
+  25% { opacity: 1; transform: translateX(-50%) scale(1.2); }
+  75% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) scale(1.05); }
 }
-#skicka:hover { filter: brightness(1.12); }
 
-/* ---------- utvecklingspanel ---------- */
-#utveckling {
-  position: fixed; left: 16px; bottom: 14px; width: min(430px, 92vw);
-  z-index: 5; background: var(--panel); border: 1px solid var(--kant);
-  border-radius: 14px; padding: 12px 14px; backdrop-filter: blur(10px);
+/* ===================== MENY ===================== */
+#meny {
+  position: fixed; inset: 0; z-index: 10;
+  overflow-y: auto; padding: 34px 18px 60px;
+  background: linear-gradient(180deg, rgba(35,32,84,0.55), rgba(60,45,120,0.35));
+  backdrop-filter: blur(3px);
 }
-#utveckling h2 { font-size: 13.5px; letter-spacing: .04em; margin-bottom: 8px; }
-#utveckling .del { color: var(--dov); font-size: 11px; font-weight: 400; margin-left: 8px; }
-.rad { display: grid; grid-template-columns: 170px 1fr 74px; gap: 8px; align-items: center; margin: 5px 0; font-size: 12px; }
-.rad .namn { color: var(--dov); }
-.rad .spar { height: 9px; background: rgba(255,255,255,.07); border-radius: 6px; overflow: hidden; position: relative; }
-.rad .fyll { height: 100%; border-radius: 6px; width: 0; transition: width 1.4s cubic-bezier(.2,.8,.2,1); }
-.rad .varde { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); font-weight: 600; }
-.rad .märke { position: absolute; top: -3px; width: 2px; height: 15px; background: #fff; opacity: .75; }
-
-/* ---------- laddning ---------- */
-#lastning {
-  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-  background: var(--bg); z-index: 20; color: var(--dov); font-size: 15px;
-  letter-spacing: .06em; transition: opacity .6s;
+#meny h1 {
+  text-align: center; font-size: clamp(30px, 6vw, 46px); font-weight: 900;
+  text-shadow: 0 4px 14px rgba(0,0,0,0.5);
+  letter-spacing: 1px;
 }
-#lastning.dold { opacity: 0; pointer-events: none; }
+.underrubrik {
+  text-align: center; opacity: 0.9; margin-top: 8px;
+  font-size: clamp(13px, 2.6vw, 16px); font-weight: 600;
+}
 
-@media (max-width: 760px) {
-  #chatt { top: auto; height: 46vh; bottom: 8px; right: 8px; left: 8px; width: auto; }
-  #utveckling { display: none; }
-  .rubrik p { display: none; }
+#hastighetsrad {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin: 20px auto 8px; flex-wrap: wrap;
+}
+#hastighetsrad .etikett { font-weight: 800; font-size: 14px; opacity: 0.85; }
+#hastighet { display: flex; gap: 8px; }
+#hastighet button {
+  background: rgba(255,255,255,0.14);
+  border: 2px solid rgba(255,255,255,0.35);
+  color: #fff; font-weight: 800; font-size: 14px;
+  padding: 8px 16px; border-radius: 999px; cursor: pointer;
+}
+#hastighet button.vald {
+  background: linear-gradient(180deg, #ffd76a, #f5b942);
+  color: #40300a; border-color: #fff;
+  box-shadow: 0 4px 14px rgba(255,200,80,0.5);
+}
+
+#latabrut {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+  max-width: 980px; margin: 18px auto 0;
+}
+.lakort {
+  display: flex; align-items: center; gap: 13px;
+  background: rgba(255,255,255,0.13);
+  border: 2px solid rgba(255,255,255,0.3);
+  border-radius: 18px; padding: 13px 15px;
+  color: #fff; text-align: left; cursor: pointer;
+  transition: transform 0.12s, background 0.12s, box-shadow 0.12s;
+}
+.lakort:hover {
+  background: rgba(255,255,255,0.22);
+  transform: translateY(-2px) scale(1.015);
+  box-shadow: 0 10px 26px rgba(0,0,0,0.35);
+}
+.lakort:active { transform: scale(0.98); }
+.litmap {
+  font-size: 30px; width: 52px; height: 52px; flex: none;
+  display: grid; place-items: center;
+  background: linear-gradient(160deg, #8ecdf7, #b49af9);
+  border-radius: 14px;
+  box-shadow: inset 0 -4px 8px rgba(0,0,0,0.2);
+}
+.latinfo { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.latnamn { font-weight: 900; font-size: 16.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.latart { font-size: 12.5px; opacity: 0.8; }
+.metarad { display: flex; align-items: center; gap: 8px; margin-top: 3px; flex-wrap: wrap; }
+.märke {
+  font-size: 10.5px; font-weight: 900; letter-spacing: 0.8px;
+  padding: 3px 8px; border-radius: 999px; color: #2b2350;
+}
+.märke-lätt { background: #7ef0a8; }
+.märke-medel { background: #ffd76a; }
+.märke-svår { background: #ff8fa3; }
+.bpm { font-size: 11.5px; opacity: 0.75; font-weight: 700; }
+.stjarnor { font-size: 13px; color: #ffd76a; letter-spacing: 1px; }
+.rekord {
+  font-weight: 900; font-size: 17px; color: #ffe27a;
+  text-shadow: 0 2px 5px rgba(0,0,0,0.4); flex: none;
+}
+.fotnot { text-align: center; margin-top: 26px; font-size: 13px; opacity: 0.7; }
+
+/* ===================== MODAL (tutorial + resultat) ===================== */
+#tutorial, #resultat {
+  position: fixed; inset: 0; z-index: 20;
+  display: grid; place-items: center;
+  background: rgba(15,12,40,0.66);
+  backdrop-filter: blur(4px);
+  padding: 18px;
+}
+.modal {
+  background: linear-gradient(180deg, #453a8f, #372e74);
+  border: 3px solid rgba(255,255,255,0.4);
+  border-radius: 26px;
+  padding: 28px 26px;
+  width: min(430px, 94vw);
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+  animation: modalIn 0.25s ease-out;
+}
+@keyframes modalIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.modal h2 { font-size: 27px; font-weight: 900; margin-bottom: 12px; }
+.modal p { font-size: 15px; line-height: 1.5; opacity: 0.94; margin: 9px 0; }
+.modal .tomte { font-size: 46px; margin-bottom: 4px; }
+.modal button {
+  margin-top: 16px; font-weight: 900; font-size: 17px;
+  padding: 13px 30px; border-radius: 999px; border: none; cursor: pointer;
+  background: linear-gradient(180deg, #ffd76a, #f5b942);
+  color: #40300a;
+  box-shadow: 0 6px 18px rgba(255,200,80,0.45);
+}
+.modal button:hover { filter: brightness(1.07); }
+.modal button:active { transform: scale(0.97); }
+
+/* resultat */
+.stjarnorad { font-size: 46px; letter-spacing: 6px; margin: 6px 0 10px; }
+.stjarnorad .stj-av { opacity: 0.4; }
+.siffror {
+  display: flex; justify-content: center; gap: 22px; margin: 12px 0 6px;
+  flex-wrap: wrap;
+}
+.siffror > div { display: flex; flex-direction: column; gap: 3px; }
+.siffror .etikett { font-size: 12px; font-weight: 800; opacity: 0.7; text-transform: uppercase; letter-spacing: 1px; }
+.stor { font-size: 26px; font-weight: 900; color: #ffe27a; }
+#resRekord { font-weight: 800; font-size: 15px; opacity: 0.95; min-height: 22px; margin-top: 4px; }
+#resRekord .nytt {
+  background: linear-gradient(90deg, #ffd76a, #ffef9e);
+  color: #40300a; padding: 4px 12px; border-radius: 999px;
+  font-size: 13px; letter-spacing: 1px;
+  animation: nyttPop 0.5s ease-out;
+}
+@keyframes nyttPop { 0% { transform: scale(0.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.knappar { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+.knappar button {
+  font-weight: 900; font-size: 16px; padding: 12px 24px;
+  border-radius: 999px; border: 2px solid rgba(255,255,255,0.4);
+  background: rgba(255,255,255,0.16); color: #fff; cursor: pointer;
+}
+.knappar button.primar {
+  background: linear-gradient(180deg, #ffd76a, #f5b942);
+  color: #40300a; border-color: #fff;
+  box-shadow: 0 6px 18px rgba(255,200,80,0.45);
+}
+.knappar button:hover { filter: brightness(1.08); }
+
+@media (max-width: 560px) {
+  #lantitel { display: none; }
+  #poang { font-size: 24px; }
+  #latabrut { grid-template-columns: 1fr; }
 }

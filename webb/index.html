@@ -1,47 +1,85 @@
 <!doctype html>
 <html lang="sv">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Svea – 3D-visualisering av en egen AI</title>
-<link rel="stylesheet" href="stil.css">
-<script type="importmap">
-{ "imports": { "three": "./lib/three.module.js" } }
-</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Magiska Rutor 🎹</title>
+  <link rel="stylesheet" href="stil.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎹</text></svg>">
 </head>
 <body>
+  <canvas id="spel"></canvas>
 
-<canvas id="3d"></canvas>
-
-<header id="toppen">
-  <div class="rubrik">
-    <h1>SVEA</h1>
-    <p>helt egen oberoende AI på svenska · tränad på svenska texter och ordlistor · 3D-utvecklingsläge</p>
+  <!-- ===================== HUD i spelet ===================== -->
+  <div id="hud" class="gömd">
+    <button id="tillbaka" title="Tillbaka till menyn">‹ Meny</button>
+    <div id="lantitel"></div>
+    <div id="progress">
+      <div id="progressbak"></div>
+      <div id="framsteg"></div>
+      <span class="pstj" style="left:25%">★</span>
+      <span class="pstj" style="left:50%">★</span>
+      <span class="pstj" style="left:75%">★</span>
+      <span class="pstj" style="left:100%">★</span>
+    </div>
+    <div id="poang">0</div>
+    <div id="hjartan">❤❤❤</div>
+    <div id="kombo"></div>
+    <div id="stjarnaPopup" class="gömd"></div>
   </div>
-  <div id="statbrickor" class="brickor"><!-- fylls av app.js --></div>
-</header>
 
-<aside id="chatt">
-  <h2>Prata med Svea <span class="punkt"></span></h2>
-  <div id="meddelanden"></div>
-  <div id="förslag">
-    <button type="button" data-text="hej hur mår du?">hej hur mår du?</button>
-    <button type="button" data-text="berätta en historia om skogen">berätta en historia</button>
-    <button type="button" data-text="vad betyder kärlek?">vad betyder kärlek?</button>
+  <!-- ===================== MENY ===================== -->
+  <section id="meny">
+    <h1>✨ Magiska Rutor</h1>
+    <p class="underrubrik">Tryck på rutorna i takt med musiken – D · F · J · K</p>
+
+    <div id="hastighetsrad">
+      <span class="etikett">Tempo:</span>
+      <div id="hastighet">
+        <button data-h="langsam">Långsamt</button>
+        <button data-h="normal">Normalt</button>
+        <button data-h="snabb">Snabbt</button>
+      </div>
+    </div>
+
+    <div id="latabrut"><!-- fylls av spel.js --></div>
+
+    <p class="fotnot">10 riktiga melodier + 10 algoritmiska låtar · från lätt till svår</p>
+  </section>
+
+  <!-- ===================== TUTORIAL ===================== -->
+  <div id="tutorial" class="gömd">
+    <div class="modal">
+      <div class="tomte">🎅</div>
+      <h2>Så spelar du</h2>
+      <p>Fallande tutor kommer ner mot linjen. <b>Tryck på rutorna</b> precis när de
+      träffar linjen – med musen, pekskärmen eller tangenterna <b>D · F · J · K</b>.</p>
+      <p>Träffar du fel eller missar en ruta förlorar du en ❤. Du har tre försök!</p>
+      <p>Fyra stjärnor väntar: nå dem på <b>25 %, 50 %, 75 %</b> och genom hela låten.</p>
+      <button id="tutOk">Okej, fattar!</button>
+    </div>
   </div>
-  <form id="chattform" autocomplete="off">
-    <input id="inmatning" placeholder="Skriv normalt på svenska …" maxlength="500">
-    <button type="submit" id="skicka">Skicka</button>
-  </form>
-</aside>
 
-<footer id="utveckling">
-  <h2>Utvecklingsläge <span class="del">verkliga siffror från träningsloggen</span></h2>
-  <div id="bars"><!-- fylls av app.js --></div>
-</footer>
+  <!-- ===================== RESULTAT ===================== -->
+  <div id="resultat" class="gömd">
+    <div class="modal">
+      <h2 id="resTitel">Bra spelat! 🎉</h2>
+      <div id="resStjarnor" class="stjarnorad"></div>
+      <div class="siffror">
+        <div><span class="etikett">Poäng</span><span id="resPoang" class="stor">0</span></div>
+        <div><span class="etikett">Träffsäkerhet</span><span id="resTräff" class="stor">0 %</span></div>
+        <div><span class="etikett">Bästa kombo</span><span id="resKombo" class="stor">×0</span></div>
+      </div>
+      <div id="resRekord"></div>
+      <div class="knappar">
+        <button id="resIgen" class="primar">🔁 Spela igen</button>
+        <button id="resMeny">🎵 Låtar</button>
+      </div>
+    </div>
+  </div>
 
-<div id="lastning">Laddar 3D-modellen av Svea …</div>
-
-<script type="module" src="app.js"></script>
+  <script src="latar.js"></script>
+  <script src="ljud.js"></script>
+  <script src="spel.js"></script>
 </body>
 </html>
