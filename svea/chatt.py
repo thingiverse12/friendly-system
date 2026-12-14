@@ -93,6 +93,13 @@ class Chattrmotor:
              ["Det låter som en lång dag. Vill du att jag berättar en historia så du kan slappna av?",
               "Jag förstår. Här finns alltid en bok att luta sig mot – berätta gärna mer, jag lyssnar.",
               "Det är bra att säga högt. Ska jag skriva en liten dikt för att lyfta humöret?"]),
+
+            (re.compile(r"(jag mår (bra|topp|mycket bra|jättebra|utmärkt)"
+                        r"|det (går|har gått|blivit) bra"
+                        r"|jag har det bra|allt är bra)"),
+             ["Vad härligt att höra! Då är dagen på rätt spår. Vad har du gjort som var bra?",
+              "Toppen! Glada dagar är guld värda. Vad har du för resten av dagen?",
+              "Bra att höra! En bra dag förtjänar en bra fortsättning – vad ska du göra härnäst?"]),
         ]
 
     # ------------------------------------------------------------------
@@ -217,6 +224,16 @@ class Chattrmotor:
                     return self._skriv_dikt(fraga)
                 return val
 
+        # 1b) "jag heter X" – använd namnet!
+        m = re.search(r"^jag heter ([\wåäö]+)", ren)
+        if m:
+            namn = m.group(1).capitalize()
+            return self.rnd.choice([
+                f"Vad kul att träffas, {namn}! Jag heter Svea. Vad vill du prata om?",
+                f"Trevligt att träffas, {namn}! Hur har du det idag?",
+                f"{namn} – vad fint! Jag är Svea, en egen AI som gillar svenska. Vad gör du idag?",
+            ])
+
         # 2) "vad betyder X" / "vad är X" – bara när frågan ÄR just det
         #    (inte "vad är meningen med livet" osv.)
         m = re.search(
@@ -243,5 +260,44 @@ class Chattrmotor:
                 return inled + " " + self._genererat_svar(fraga)
             return self._genererat_svar(fraga)
 
-        # 5) fallback: genererat svar
-        return self._genererat_svar(fraga)
+        # 5) vanligt påstående ("jag mår bra", "det är fint vädret" …)
+        #    → ERKÄNNA + kort reflektion + följdfråga (riktig konversation,
+        #    inte lös korpustext)
+        return self._pastsattesvar(fraga)
+
+    def _pastsattesvar(self, fraga: str) -> str:
+        """Svar på ett vanligt påstående: erkännande + reflektion + följdfråga."""
+        ord_ = self._innehallsord(fraga)
+        delar = [self.rnd.choice([
+            "Det förstår jag.",
+            "Jag hör vad du säger.",
+            "Vad intressant.",
+            "Så sant, så sant.",
+            "Det låter som något riktigt.",
+        ])]
+
+        # kort reflektion (max ~16 ord) som anknyter till deras ord
+        if ord_:
+            exempel = self.ngram.exempelmeningar(ord_[0], antal=1)
+            if exempel and self.rnd.random() < 0.6:
+                mening = exempel[0]
+                if len(mening) > 16:
+                    mening = [t for t in mening[:16]
+                              if t not in (",", ";", ":", "—", "–")] + ["."]
+                delar.append(text_av_mening(mening))
+            else:
+                kort = self.ngram.generera(start=[ord_[0]], max_ord=16,
+                                           temperatur=0.8, slumla=self.rnd,
+                                           topp_k=30)
+                if kort:
+                    delar.append(text_av_mening(kort))
+
+        # alltid en följdfråga så samtalet går vidare
+        delar.append(self.rnd.choice([
+            "Berätta mer!",
+            "Vad hände sedan?",
+            "Hur gick det vidare?",
+            "Vad mer har du gjort idag?",
+            "Vad tycker du om det?",
+        ]))
+        return " ".join(delar)
