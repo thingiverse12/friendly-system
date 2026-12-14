@@ -21,7 +21,7 @@ python3 server.py                  # 3D-visualisering + webbchatt (port 8080)
 | `svea/tokeniserare.py` | svensk tokenisering (å ä ö, citattecken, tankstreck, ellips) |
 | `svea/korpus.py` | inläsning + städning av böckerna i `data/` |
 | `svea/ordbok.py` | laddar **alla** ordlistor i `ordlistor/` och slår ihop dem |
-| `svea/ngram.py` | trigram-språkmodell med interpolerad absolut utjämning, top-k-sampling, upprepningsstraff, styckesgenerering |
+| `svea/ngram.py` | **fyra-gram**-språkmodell med interpolerad absolut utjämning, **bästa-av-K**-val (meningen med högst sannolikhet väljs), top-k-sampling, upprepningsstraff, styckesgenerering |
 | `svea/neural.py` | litet neuralt nätverk (MLP) tränat med bakåtspridning – för hand |
 | `svea/chatt.py` | chattrmotorn: mönster, empati, ordbok, historier och dikter |
 | `svea/lagring.py` | spara/ladda tränade modeller |
@@ -31,7 +31,7 @@ python3 server.py                  # 3D-visualisering + webbchatt (port 8080)
 
 ## Träningsdata
 
-### Svenska texter (`data/`, 13 böcker, ~430 000 token)
+### Svenska texter (`data/`, 27 böcker, ~770 000 token)
 
 Public domain från Project Gutenberg (via GitHub-mirret `GITenberg`):
 Zacharias Topelius, Albert Engström (×2), Helena Nyblom, Olof Högberg,
@@ -52,12 +52,15 @@ Johann Wilhelm Hey, *Kardinalens frieri*, *Mosaiker* samt
 
 Listorna slås ihop med det högsta frekensvärdet per ord (inga
 dubbelräkningar). Ordlistan tränar in i språkmodellen som prior för
-okända ord – 26 777 av korpusens ord har ordlistestöd.
+okända ord – 40 919 av korpusens ord har ordlistestöd.
 
 ## Hur lär Svea sig?
 
-1. **Språkmodellen (n-gram)** räknar alla trigrammer i korpusen och
-   beräknar sannolikheter med *interpolerad absolut utjämning*:
+1. **Språkmodellen (fyra-gram)** räknar alla fyra-gram i korpusen
+   (660 252 st) och beräknar sannolikheter med *interpolerad absolut
+   utjämning* – fyra ord av kontext ger märkbart bättre ordkoppling
+   än tre. Genereringen tar fram flera kandidatmenningar och väljer
+   den med högst sannolikhet (**bästa-av-K**):
 
    ```
    P3(w|u,v) = max(c3−D,0)/c2 + λ2·P2(w|v)
@@ -83,10 +86,10 @@ okända ord – 26 777 av korpusens ord har ordlistestöd.
 
 | Mått | Värde |
 |---|---|
-| Träningsdata | 431 120 token · 25 141 meningar · 13 böcker |
-| Vokabulär | 36 989 unika ord · 186 879 bigrammar · 316 427 trigrammer |
-| Perplexitet (utvärdering) | 1 359 (okända ord: 5,9 %) |
-| Neural förlust | **6,22 → 4,91 nats** (slumpnivån är 6,22) |
+| Träningsdata | 769 681 token · 44 935 meningar · 27 böcker |
+| Vokabulär | 58 483 unika ord · 319 187 bigrammar · 555 740 trigrammer · 660 252 fyra-gram |
+| Perplexitet (utvärdering) | 1 294 (okända ord: 4,8 %) |
+| Neural förlust | **6,22 → 4,92 nats** (slumpnivån är 6,22) |
 | Neural träffsäkerhet | 0,2 % → **8,5 %** (42× slumpen) |
 | Ordbok | 1 116 615 ord (200 000 sparas i modellen) |
 

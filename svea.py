@@ -67,14 +67,18 @@ def cmd_traena(a) -> int:
     print(f"  unika ord i korpusen: {len(ordbok.korpus_frekvens):,}")
 
     # 3. Språkmodell ----------------------------------------------------
-    print("\n[3/5] Tränar trigram-språkmodellen …")
+    print(f"\n[3/5] Tränar {a.n_gram}-gram-språkmodellen …")
     t0 = time.time()
-    ngram = NgramModell(n=3, utjamning=a.utjamning, ordlista_alph=a.ordlista_alph)
+    ngram = NgramModell(n=a.n_gram, utjamning=a.utjamning,
+                        ordlista_alph=a.ordlista_alph)
     ngram.trana(trn_meningar, ordbok.ordlista, ordbok.ordlista_summa,
                 stoppord=ordbok.stoppord)
     s = ngram.stats
-    print(f"  {s['token']:,} token | {s['unika_ord']:,} unika ord | "
-          f"{s['unika_bigram']:,} bigrammer | {s['unika_trigram']:,} trigrammer")
+    rad = (f"  {s['token']:,} token | {s['unika_ord']:,} unika ord | "
+           f"{s['unika_bigram']:,} bigrammer | {s['unika_trigram']:,} trigrammer")
+    if s.get("unika_4gram"):
+        rad += f" | {s['unika_4gram']:,} fyra-gram"
+    print(rad)
     print(f"  {s['ordlista_ord_i_vokabulär']:,} ordlistanord används som prior")
     ppl_trn = ngram.perplexitet(trn_meningar[:3000])
     ppl_ut = ngram.perplexitet(ut_meningar)
@@ -295,6 +299,8 @@ def bygg_arg() -> argparse.ArgumentParser:
     t.add_argument("--ordlista-spard", type=int, default=200_000,
                    help="hur många ordlistans ord som sparas i modellen")
     t.add_argument("--utjamning", type=float, default=0.75, help="D i språkmodellen")
+    t.add_argument("--n-gram", type=int, default=4, choices=(2, 3, 4),
+                   help="modellordning (4 = fyra-gram, bäst ordkoppling)")
     t.add_argument("--ordlista-alph", type=float, default=5000.0,
                    help="styrkan av ordlistans prior (α)")
     t.add_argument("--nn-ord", type=int, default=500, help="vokabulär för NN")

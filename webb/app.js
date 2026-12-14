@@ -21,6 +21,7 @@ function byggBrickor(s) {
     [fmt(p.böcker_antal), 'svenska böcker'],
     [fmt(p.ordlista_totalt), 'ord i ordlistorna'],
     [fmt(p.trigrammer), 'trigrammer'],
+    [fmt(p.fyra_gram), 'fyra-gram'],
     [p.ppl_utvärdering ? p.ppl_utvärdering.toFixed(0) : '–', 'perplexitet'],
     [p.nn_forlust_slut ? p.nn_forlust_slut.toFixed(2) + ' nats' : '–', 'NN-förlust'],
   ];

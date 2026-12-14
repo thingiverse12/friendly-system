@@ -59,6 +59,8 @@ STATUS = {
         "unika_ord": _ns.get("unika_ord"),
         "bigrammar": _ns.get("unika_bigram"),
         "trigrammer": _ns.get("unika_trigram"),
+        "fyra_gram": _ns.get("unika_4gram"),
+        "modellordning": _ns.get("n"),
         "ordlista_i_korpus": _ns.get("ordlista_ord_i_vokabulär"),
         "ppl_träningsdel": _stats.get("ppl_träningsdel"),
         "ppl_utvärdering": _stats.get("ppl_utvärdering"),
