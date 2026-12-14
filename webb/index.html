@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Svea – 3D-visualisering av en egen AI</title>
+<link rel="stylesheet" href="stil.css">
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js" } }
+</script>
+</head>
+<body>
+
+<canvas id="3d"></canvas>
+
+<header id="toppen">
+  <div class="rubrik">
+    <h1>SVEA</h1>
+    <p>helt egen oberoende AI på svenska · tränad på svenska texter och ordlistor · 3D-utvecklingsläge</p>
+  </div>
+  <div id="statbrickor" class="brickor"><!-- fylls av app.js --></div>
+</header>
+
+<aside id="chatt">
+  <h2>Prata med Svea <span class="punkt"></span></h2>
+  <div id="meddelanden"></div>
+  <div id="förslag">
+    <button type="button" data-text="hej hur mår du?">hej hur mår du?</button>
+    <button type="button" data-text="berätta en historia om skogen">berätta en historia</button>
+    <button type="button" data-text="vad betyder kärlek?">vad betyder kärlek?</button>
+  </div>
+  <form id="chattform" autocomplete="off">
+    <input id="inmatning" placeholder="Skriv normalt på svenska …" maxlength="500">
+    <button type="submit" id="skicka">Skicka</button>
+  </form>
+</aside>
+
+<footer id="utveckling">
+  <h2>Utvecklingsläge <span class="del">verkliga siffror från träningsloggen</span></h2>
+  <div id="bars"><!-- fylls av app.js --></div>
+</footer>
+
+<div id="lastning">Laddar 3D-modellen av Svea …</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

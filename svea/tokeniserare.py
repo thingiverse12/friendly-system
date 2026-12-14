@@ -47,7 +47,8 @@ def dela_meningar(text: str) -> list[list[str]]:
     text = normalisera(text)
 
     # Normalisera tankstreck/ellips till vanliga tecken
-    text = text.replace("…", ".").replace("...", ".")
+    text = text.replace("…", ".")
+    text = re.sub(r"\.{2,}", ".", text)                       # "..", "..." -> "."
     text = re.sub(r"[-‐‑‒–—―]{2,}", " , ", text)  # tankstreck ->, (behålls som inre tecken)
     # Ta bort citattecken helt (»« " ” ' m.fl.) – men bevara apostrock i ord
     text = re.sub(r"[»«“”„′″'\"]+", " ", text)
@@ -106,24 +107,38 @@ def rensa_mening(mening: list[str]) -> list[str]:
 
 
 def text_av_mening(mening: list[str]) -> str:
-    """Slå ihop en tokenlista till läsbar svensk text med versal begynnelsebokstav."""
-    delar = []
+    """Slå ihop en tokenlista till läsbar svensk text.
+
+    – kommatecken/semikolon/kolon klistras till föregående ord
+    – versal begynnelsebokstav, även efter meningsslut inuti tokenströmmen
+    – skiljetecken i meningsbörjan tas bort
+    """
+    # ta bort skiljetecken i meningsbörjan (men behåll alla inre tecken)
+    i = 0
+    while i < len(mening) and not mening[i][0].isalnum():
+        i += 1
+    mening = mening[i:]
+
+    delar: list[str] = []
     for t in mening:
-        if delar and delar[-1] in (",", ";", ":") and not t[0].isalnum():
-            delar[-1] = t
-        elif delar and delar[-1] in (",", ";", ":"):
-            delar.append(" " + t)
-        elif not delar:
+        if not delar:
+            delar.append(t)
+            continue
+        före = delar[-1]
+        if t in (".", "!", "?"):
             delar.append(t)
         elif t in (",", ";", ":"):
-            delar.append(t)
-        elif t in (".", "!", "?"):
-            delar.append(t)
-        elif delar[-1].endswith((".", "!", "?")):
-            delar.append(" " + t)
+            if före in (",", ";", ":"):
+                delar[-1] = t          # undvik "ord,,"
+            else:
+                delar.append(t)        # klistra: "ord,"
+        elif t in ("–", "—"):
+            delar.append(" " + t)      # "ord —"
         else:
-            delar.append(" " + t)
-    s = "".join(delar).strip()
-    if s:
-        s = s[0].upper() + s[1:]
+            delar.append(" " + t)      # "ord nästa"
+
+    s = re.sub(r"\s+", " ", "".join(delar)).strip()
+    # versal efter meningsslut ("… var. nästa" -> "… var. Nästa")
+    s = re.sub(r"(^|[.!?]\s+)([a-zåäöé])",
+               lambda m: m.group(1) + m.group(2).upper(), s)
     return s

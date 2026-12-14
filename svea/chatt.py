@@ -16,6 +16,21 @@ from .ordbok import Ordbok
 from .tokeniserare import normalisera, text_av_mening
 
 
+# Ord som bara hör hemma i själva beställningen ("berätta en historia …")
+# och aldrig får bli ämne i en berättelse
+BEGÄRANS_ORD = {
+    "berätta", "berättelse", "berättelsen", "saga", "sagan", "historia",
+    "historien", "skriv", "skriva", "dikt", "dikten", "diktning", "poem",
+    "vers", "visa", "lyrik", "kan", "du", "mig", "gärna", "snälla",
+    "lite", "något", "en", "ett", "om", "till", "för", "och", "betyder",
+    "menar", "förklara", "hur", "säger", "man", "vad",
+    # vanliga ifyllnadsord som aldrig blir ämne i en berättelse
+    "tur", "roligt", "roliga", "kul", "bra", "här", "idag", "igen",
+    "gång", "gånger", "sätt", "saker", "sak", "vis", "mycket", "bara",
+    "just", "tycker", "tycker", "någonting", "ngt", "grejer", "del",
+}
+
+
 class Chattrmotor:
     def __init__(self, ngram: NgramModell, nn: OrdNatverk | None,
                  ordbok: Ordbok, temperatur: float = 0.95, slump: int = 7):
@@ -62,6 +77,22 @@ class Chattrmotor:
             (re.compile(r"(är du (riktig|en människa|människa|livegen)|kan du tänka|är du smart)"),
              [S(["Jag är lika riktig som mina siffror – och det räcker gott för att prata svenska.",
                 "Jag är ett program, men mina meningar kommer från riktiga svenska böcker."])]),
+
+            (re.compile(r"(ber[äa]tta (en|ett)? ?(historia|saga|ber[äa]ttelse|skymning|eventyr)"
+                        r"|kan du ber[äa]tta)"),
+             ["__HISTORIA__"]),
+
+            (re.compile(r"(skriv (en|ett)? ?(dikt|diktning|poem|vers|visa)|skriv poesi)"),
+             ["__DIKT__"]),
+
+            (re.compile(r"^(ja|nej|okej|ok|aha|hmm|mm|japp|precis|fortsätt|fortsätt mer|mer)[!?.]*$"),
+             [S(["Ja!", "Uppenbart.", "Just det."]) + " " + S(["Vad mer vill du veta?",
+                "Ska jag berätta mer?", "Fråga mig något annat!"])]),
+
+            (re.compile(r"\bjag\b.*\b(trött|ledsen|ensam|orkar inte|nere|sjuk|glad|lycklig|kärleksfull|sulten)\b"),
+             ["Det låter som en lång dag. Vill du att jag berättar en historia så du kan slappna av?",
+              "Jag förstår. Här finns alltid en bok att luta sig mot – berätta gärna mer, jag lyssnar.",
+              "Det är bra att säga högt. Ska jag skriva en liten dikt för att lyfta humöret?"]),
         ]
 
     # ------------------------------------------------------------------
@@ -70,7 +101,7 @@ class Chattrmotor:
         ord_ = re.findall(r"[\wåäöé']+", normalisera(text))
         ut = []
         for w in ord_:
-            if w in self.ordbok.stoppord:
+            if w in self.ordbok.stoppord or w in BEGÄRANS_ORD:
                 continue
             if w in self.ngram.ord_index:
                 ut.append(w)
@@ -115,6 +146,38 @@ class Chattrmotor:
             delar.append(text_av_mening(slump) if slump else "…")
         return " ".join(delar[:2])
 
+    def _beratta_historia(self, fraga: str) -> str:
+        """Generera en helt egen liten historia (3–5 sammanhängande meningar)."""
+        ord_ = self._innehallsord(fraga)
+        amne = ord_[0] if ord_ else None
+        antal = self.rnd.randint(3, 4)
+        stycke = self.ngram.generera_stycke(antal_meningar=antal, amne=amne,
+                                            temperatur=0.75, slumla=self.rnd,
+                                            max_ord_per_mening=26, topp_k=30)
+        text = " ".join(text_av_mening(m) for m in stycke)
+        inled = self.rnd.choice(["Visst, här är en liten historia!",
+                                 "Så här går det till:", "Hör på:"])
+        if amne:
+            inled += f" En berättelse om {amne}:"
+        return f"{inled} {text}"
+
+    def _skriv_dikt(self, fraga: str) -> str:
+        """Generera en liten dikt: fyra korta versrader."""
+        ord_ = self._innehallsord(fraga)
+        amne = ord_[0] if ord_ else None
+        rader = []
+        for i in range(4):
+            start = [amne] if (amne and i % 2 == 0) else None
+            m = self.ngram.generera(start=start, max_ord=self.rnd.randint(6, 10),
+                                    temperatur=1.0, slumla=self.rnd,
+                                    topp_k=30, upprepning=4)
+            rad = text_av_mening(m).rstrip(".!?")
+            if rad:
+                rader.append(rad)
+        dikt = "\n      ".join(rader)
+        inled = self.rnd.choice(["Här är en dikt åt dig:", "Så här låter en vers:"])
+        return f"{inled}\n      {dikt}"
+
     def _svar_pa_betydelse(self, ord_: str) -> str:
         fakta = self.ordbok.ordkunskap(ord_)
         if not fakta["kend_i_korpus"] and not fakta["kend_i_ordlistan"]:
@@ -147,12 +210,18 @@ class Chattrmotor:
         # 1) inbyggda mönster
         for mönster, svar in self.mönster:
             if mönster.search(ren):
-                return self.rnd.choice(svar)
+                val = self.rnd.choice(svar)
+                if val == "__HISTORIA__":
+                    return self._beratta_historia(fraga)
+                if val == "__DIKT__":
+                    return self._skriv_dikt(fraga)
+                return val
 
-        # 2) "vad betyder X" / "vad är X"
+        # 2) "vad betyder X" / "vad är X" – bara när frågan ÄR just det
+        #    (inte "vad är meningen med livet" osv.)
         m = re.search(
-            r"(?:vad (?:betyder|är|menar)|förklara|hur (?:används|säger man))"
-            r"\s+(?:ordet|begreppet)?\s*(?P<ord>[\wåäö]+)", ren)
+            r"^(?:vad (?:betyder|är|menar)|förklara|hur (?:används|säger man))"
+            r"\s+(?:ordet\s+|begreppet\s+)?(?P<ord>[\wåäö]+)$", ren)
         if m:
             return self._svar_pa_betydelse(m.group("ord"))
 
@@ -165,13 +234,13 @@ class Chattrmotor:
         if "?" in fraga or ren.split()[0] in ("vad", "var", "vem", "när", "hur", "varför", "vilken", "vilka"):
             ord_ = self._innehallsord(fraga)
             if ord_:
-                fakta = self.ordbok.ordkunskap(ord_[0])
-                bit = f"Jag kan inte slå fast det säkert, men \"{ord_[0]}\" "
-                if fakta["korpus_frekvens"]:
-                    bit += f"finns {fakta['korpus_frekvens']} gånger i mina böcker. "
-                else:
-                    bit += "finns i min ordlista. "
-                return bit + self._genererat_svar(fraga)
+                inled = self.rnd.choice([
+                    "Låt mig se vad jag har läst om det:",
+                    "Mina böcker säger så här:",
+                    "Här är mina tankar:",
+                    "Jag tänker på det så här:",
+                ])
+                return inled + " " + self._genererat_svar(fraga)
             return self._genererat_svar(fraga)
 
         # 5) fallback: genererat svar

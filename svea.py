@@ -55,12 +55,14 @@ def cmd_traena(a) -> int:
     print(f"  träningsuppsättning: {len(trn_meningar):,} meningar | "
           f"utvärdering: {len(ut_meningar):,} meningar")
 
-    # 2. Ordlista -------------------------------------------------------
-    print(f"\n[2/5] Laddar ordlistor från {a.ordlista} …")
+    # 2. Ordlistor (ALLA i katalogen) ------------------------------------
+    print(f"\n[2/5] Laddar ALLA ordlistor från {a.ordlista} …")
     ordbok = Ordbok()
     ordbok.ladda(a.ordlista, a.stoppord)
     ordbok.rakna_korpus(trn_meningar)
-    print(f"  ordlista: {len(ordbok.ordlista):,} ord med frekvenser")
+    for fil, n in ordbok.ordlista_per_fil:
+        print(f"    {fil}: {n:,} ord")
+    print(f"  sammanslaget: {len(ordbok.ordlista):,} unika svenska ord")
     print(f"  stoppord: {len(ordbok.stoppord)}")
     print(f"  unika ord i korpusen: {len(ordbok.korpus_frekvens):,}")
 
@@ -68,7 +70,8 @@ def cmd_traena(a) -> int:
     print("\n[3/5] Tränar trigram-språkmodellen …")
     t0 = time.time()
     ngram = NgramModell(n=3, utjamning=a.utjamning, ordlista_alph=a.ordlista_alph)
-    ngram.trana(trn_meningar, ordbok.ordlista, ordbok.ordlista_summa)
+    ngram.trana(trn_meningar, ordbok.ordlista, ordbok.ordlista_summa,
+                stoppord=ordbok.stoppord)
     s = ngram.stats
     print(f"  {s['token']:,} token | {s['unika_ord']:,} unika ord | "
           f"{s['unika_bigram']:,} bigrammer | {s['unika_trigram']:,} trigrammer")
@@ -131,13 +134,25 @@ def cmd_traena(a) -> int:
 
     # 5. Spara ----------------------------------------------------------
     print(f"\n[5/5] Sparar modellen till {a.modell} …")
+    # Ordlistan kan vara miljontals ord – spara de {a.ordlista_spard} vanligaste
+    # (räcker för alla rimliga ordförklaringar och håller filen hanterlig)
+    GRANS = a.ordlista_spard
+    spare_ordlista = dict(
+        sorted(ordbok.ordlista.items(), key=lambda kv: -kv[1])[:GRANS])
     storlek = spara(a.modell, ngram, nn, extra={
-        "ordbok_ordlista": ordbok.ordlista,
+        "ordbok_ordlista": spare_ordlista,
         "ordbok_stoppord": ordbok.stoppord,
         "stats": {"ppl_träningsdel": ppl_trn, "ppl_utvärdering": ppl_ut,
                   "böcker": [b for b, _ in böcker],
-                  "meningar": len(alla_meningar), "token": antal_token},
+                  "meningar": len(alla_meningar), "token": antal_token,
+                  "ordlista_ord_totalt": len(ordbok.ordlista),
+                  "ordlista_sparade": len(spare_ordlista),
+                  "ordlista_per_fil": ordbok.ordlista_per_fil,
+                  "nn_traff": (hist["val_traff"][-1] if nn and hist["val_traff"] else None),
+                  "nn_forlust_slut": (hist["forlust"][-1] if nn and hist["forlust"] else None),
+                  "nn_forlust_start": (hist["forlust"][0] if nn and hist["forlust"] else None)},
     })
+    print(f"  ordlistan: {len(spare_ordlista):,} av {len(ordbok.ordlista):,} ord sparade")
     print(f"  {storlek / 1e6:.1f} MB sparad")
     print(f"\nKlart! Prova: python3 svea.py chatta  |  python3 svea.py generera")
     print(f"Total tid: {time.time()-start:.1f} s")
@@ -155,10 +170,19 @@ def cmd_generera(a) -> int:
     if a.start:
         start = [t for t in dela_meningar(a.start)[0] if t not in (".", "!", "?")]
     print()
-    for i in range(a.meninger):
-        ord_ = ngram.generera(start=start if i == 0 else None,
-                              max_ord=a.ord, temperatur=a.temperatur, slumla=rng)
-        print(" ", text_av_mening(ord_))
+    if a.stycke:
+        # ett sammanhängande stycke: varje mening fortsätter från föregående
+        stycke = ngram.generera_stycke(antal_meningar=a.stycke, start=start,
+                                       amne=a.amne, temperatur=a.temperatur,
+                                       slumla=rng, max_ord_per_mening=a.ord)
+        for mening in stycke:
+            print(" ", text_av_mening(mening))
+    else:
+        for i in range(a.meninger):
+            ord_ = ngram.generera(start=start if i == 0 else None,
+                                  max_ord=a.ord, temperatur=a.temperatur,
+                                  slumla=rng)
+            print(" ", text_av_mening(ord_))
     print()
     return 0
 
@@ -229,7 +253,7 @@ def cmd_undersok(a) -> int:
         print(f"  ordlistan             : plats {fakta['ordlista_rang']} av "
               f"{len(ordbok.ordlista):,} (frekvens {fakta['ordlista_frekvens']:,})")
     else:
-        print("  ordlistan             : finns inte med (50 000 vanligaste)")
+        print(f"  ordlistan             : finns inte med ({len(ordbok.ordlista):,} vanligaste)")
     if fakta["korpus_rang"]:
         print(f"  korpus (13 böcker)    : {fakta['korpus_frekvens']} gånger, "
               f"plats {fakta['korpus_rang']}")
@@ -262,11 +286,14 @@ def bygg_arg() -> argparse.ArgumentParser:
 
     t = sub.add_parser("träna", help="träna modellerna")
     t.add_argument("--data", default="data", help="katalog med svenska texter")
-    t.add_argument("--ordlista", default="ordlistor/sv_50k.txt")
+    t.add_argument("--ordlista", default="ordlistor",
+                   help="katalog med ALLA svenska ordlistor (eller en fil)")
     t.add_argument("--stoppord", default="ordlistor/stopwords-sv.txt")
     t.add_argument("--modell", default=HAR_MODELL)
     t.add_argument("--ut", type=float, default=0.1, help="andel utvärderingsdata")
     t.add_argument("--slump", type=int, default=42)
+    t.add_argument("--ordlista-spard", type=int, default=200_000,
+                   help="hur många ordlistans ord som sparas i modellen")
     t.add_argument("--utjamning", type=float, default=0.75, help="D i språkmodellen")
     t.add_argument("--ordlista-alph", type=float, default=5000.0,
                    help="styrkan av ordlistans prior (α)")
@@ -286,6 +313,9 @@ def bygg_arg() -> argparse.ArgumentParser:
     g.add_argument("--meninger", type=int, default=3)
     g.add_argument("--temperatur", type=float, default=0.9)
     g.add_argument("--start", default=None, help="inledande text")
+    g.add_argument("--stycke", type=int, default=0,
+                   help="antal meningar i ett sammanhängande stycke")
+    g.add_argument("--amne", default=None, help="ämne/inledningsord (t.ex. skogen)")
     g.add_argument("--slump", type=int, default=None)
     g.set_defaults(func=cmd_generera)
 
