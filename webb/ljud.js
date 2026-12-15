@@ -101,3 +101,28 @@ function stjarnaLjud() {
   ton(80, { dur: 0.25, vol: 0.5, fördröj: 0.09 });
   ton(83, { dur: 0.4, vol: 0.55, fördröj: 0.18 });
 }
+
+// ---------- helspela en inspelning under spelet ----------
+let ljudKalla = null;
+
+function ljudSpelaBuffer(buffer, hastighet) {
+  if (!ljudCtx || !buffer) return;
+  ljudStoppa();
+  const src = ljudCtx.createBufferSource();
+  src.buffer = buffer;
+  src.playbackRate.value = hastighet || 1;
+  src.connect(ljudMaster);
+  src.start();
+  ljudKalla = src;
+}
+
+function ljudStoppa() {
+  if (ljudKalla) {
+    try { ljudKalla.stop(); } catch {}
+    try { ljudKalla.disconnect(); } catch {}
+    ljudKalla = null;
+  }
+}
+
+function ljudPausa() { if (ljudCtx && ljudCtx.state === "running") ljudCtx.suspend().catch(() => {}); }
+function ljudFortsatt() { if (ljudCtx && ljudCtx.state === "suspended") ljudCtx.resume().catch(() => {}); }

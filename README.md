@@ -21,6 +21,22 @@ python3 server.py          # öppnar http://0.0.0.0:8080
 - Poäng, rekord och bästa stjärnor sparas per låt i webbläsaren (localStorage).
 - Tempo kan ställas in i menyn: **Långsamt / Normalt / Snabbt** (0,85× / 1× / 1,15×).
 
+## Egna inspelningar & konto
+
+- **🎬 Importera film/ljud** i menyn – välj t.ex. en **skärminspelning**
+  (mp4/webm) eller valfri ljudfil. Webbläsaren plockar ut ljudspåret
+  automatiskt (`decodeAudioData`), hittar takten med energi-/flux-detektion
+  och bygger en spelbar nivå: anslagen blir fallande tutor, banorna
+  fördelas efter ljudets ljusstyrka och BPM uppskattas av intervallen.
+  Filen spelas som bakgrundsmusik under spelet i exakt takt med noterna.
+- **👤 Logga in** (Supabase-auth med e-post + lösenord, konto skapas direkt
+  utan bekräftelsemail). Inloggade användare kan **Spara i mitt bibliotek** –
+  ljudfilen hamnar i en privat bucket och nivån i tabellen `egna_latar`
+  (RLS: du ser bara dina egna). Biblioteket hämtas vid inloggning och följer
+  med mellan enheter. Utloggade gäster kan fortfarande importera och spela
+  (sparas då bara i sessionen).
+- Tempoval påverkar även egna låtar: ljudet spelas i rätt hastighet.
+
 ## Låtar (23 stycken, alla gratis / public domain)
 
 | Svårighet | Låtar |
@@ -36,10 +52,12 @@ reaktionstid på lätt).
 
 ## Teknik
 
-- **`webb/index.html`** – meny, HUD, tutorial och resultatsskärm
+- **`webb/index.html`** – meny, HUD, tutorial, resultat, konto- och importmodaler
 - **`webb/stil.css`** – vinterdesign med snöflingor (canvas) och kortlayout
 - **`webb/latar.js`** – låtdata (`[beat, midi]`-arrayer) + generatorn
 - **`webb/ljud.js`** – syntetiserat pianoljud (Web Audio, inga ljudfiler)
+- **`webb/egen.js`** – decode av film/ljud, onsets, BPM, banor → spelbar nivå
+- **`webb/konto.js`** – Supabase-klient: auth, egna_latar, storage `egna-ljud`
 - **`webb/spel.js`** – speletillstånd, inmatning, träfflogik, poäng, rendering
 - **`server.py`** – statisk filserver (stdlib, ingen beroenden)
 

@@ -96,15 +96,14 @@ function sparaRekord(id, p, s) {
 const menyEl = document.getElementById("meny");
 const latabrutEl = document.getElementById("latabrut");
 
-function byggMeny() {
-  latabrutEl.innerHTML = "";
-  for (const lat of LATAR) {
-    const rekord = laddaRekord(lat.id);
-    const kort = document.createElement("button");
-    kort.className = "lakort";
-    const stjärnText = "★".repeat(rekord.stjarnor) + "☆".repeat(4 - rekord.stjarnor);
-    kort.innerHTML = `
-      <span class="litmap">🎵</span>
+function skapaKort(lat) {
+  const rekord = laddaRekord(lat.id);
+  const kort = document.createElement("button");
+  kort.className = "lakort";
+  const stjärnText = "★".repeat(rekord.stjarnor) + "☆".repeat(4 - rekord.stjarnor);
+  const ikon = lat.egen ? "🎬" : "🎵";
+  kort.innerHTML = `
+      <span class="litmap">${ikon}</span>
       <span class="latinfo">
         <span class="latnamn">${lat.titel}</span>
         <span class="latart">${lat.artist}</span>
@@ -115,9 +114,24 @@ function byggMeny() {
         </span>
       </span>
       <span class="rekord">${rekord.poang > 0 ? rekord.poang.toLocaleString("sv-SE") : "—"}</span>`;
-    kort.addEventListener("click", () => { klickLjud(); startaSpel(lat); });
-    latabrutEl.appendChild(kort);
-  }
+  kort.addEventListener("click", () => { klickLjud(); startaSpel(lat); });
+  return kort;
+}
+
+function byggMeny() {
+  latabrutEl.innerHTML = "";
+  for (const lat of LATAR) latabrutEl.appendChild(skapaKort(lat));
+}
+
+// ---------- egna inspelningar (session + bibliotek) ----------
+const EGENA = [];
+const egnaBlock = document.getElementById("egnaBlock");
+const egnaRutEl = document.getElementById("egnaLatabrut");
+
+function byggEgna() {
+  egnaRutEl.innerHTML = "";
+  for (const lat of EGENA) egnaRutEl.appendChild(skapaKort(lat));
+  egnaBlock.classList.toggle("gömd", EGENA.length === 0);
 }
 
 // hastighetsval
@@ -137,14 +151,199 @@ hastighetEl.addEventListener("click", (e) => {
 });
 
 // ================================================================
+// IMPORT AV SKÄRMINSPELNING / LJUDFIL → spelbar nivå
+// ================================================================
+const importKnapp = document.getElementById("importKnapp");
+const filValjare = document.getElementById("filValjare");
+const importModal = document.getElementById("importModal");
+const importText = document.getElementById("importText");
+const importFel = document.getElementById("importFel");
+const importSpela = document.getElementById("importSpela");
+const importSpara = document.getElementById("importSpara");
+let vantarSparning = null; // {lat, fil} väntar på inloggning
+
+let toastTimer = null;
+function toast(txt) {
+  const el = document.getElementById("toast");
+  el.textContent = txt;
+  el.classList.add("visa");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("visa"), 2800);
+}
+
+function visaImport(text) {
+  importText.textContent = text;
+  importFel.classList.add("gömd");
+  importSpela.classList.add("gömd");
+  importSpara.classList.add("gömd");
+  importModal.classList.remove("gömd");
+}
+function importKlar(lat, fil) {
+  importText.innerHTML = `Hittade <b>${lat.tider.length}</b> noter i “${lat.titel}” – ${lat.bpm} BPM, ${lat.svårighet}.`;
+  importSpela.classList.remove("gömd");
+  importSpara.classList.remove("gömd");
+  importSpela.onclick = () => { klickLjud(); importModal.classList.add("gömd"); startaSpel(lat); };
+  importSpara.onclick = () => { klickLjud(); sparaEllerLoggaIn(lat, fil); };
+}
+function importFelText(txt) {
+  importText.textContent = "Det gick inte den här gången.";
+  importFel.textContent = txt;
+  importFel.classList.remove("gömd");
+  importSpela.classList.add("gömd");
+  importSpara.classList.add("gömd");
+}
+
+document.getElementById("importStang").addEventListener("click", () => {
+  klickLjud();
+  importModal.classList.add("gömd");
+});
+
+importKnapp.addEventListener("click", () => { klickLjud(); filValjare.click(); });
+filValjare.addEventListener("change", async () => {
+  const fil = filValjare.files[0];
+  filValjare.value = "";
+  if (!fil) return;
+  await importeraFil(fil);
+});
+
+async function importeraFil(fil) {
+  visaImport("Kodar upp ljudet ur filen …");
+  try {
+    const buffer = await decodeaFil(fil);
+    visaImport("Letar efter takten …");
+    await new Promise((r) => setTimeout(r, 40));
+    const namn = fil.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || "Min inspelning";
+    const lat = byggEgenLat(namn, buffer, fil.name);
+    if (!lat) { importFelText("Hittade inget ljud att spela i filen. Prova en film eller ett ljudspår."); return; }
+    EGENA.push(lat);
+    byggEgna();
+    importKlar(lat, fil);
+  } catch (e) {
+    importFelText("Kunde inte läsa filen: " + (e.message || e));
+  }
+}
+
+async function sparaEllerLoggaIn(lat, fil) {
+  if (!kontoAnvandare()) {
+    vantarSparning = { lat, fil };
+    importModal.classList.add("gömd");
+    visaKonto();
+    toast("Logga in för att spara låten i ditt bibliotek");
+    return;
+  }
+  await sparaNu(lat, fil);
+}
+
+async function sparaNu(lat, fil) {
+  try {
+    toast("Laddar upp till ditt bibliotek …");
+    await bibliotekSpara(lat, fil);
+    byggEgna();
+    toast("Sparat! Låten finns nu i “Dina inspelningar”.");
+  } catch (e) {
+    toast("Kunde inte spara: " + (e.message || e));
+  }
+}
+
+// ================================================================
+// KONTO (Supabase): skapa konto, logga in/ut, hämta bibliotek
+// ================================================================
+const kontoKnapp = document.getElementById("kontoKnapp");
+const kontoModal = document.getElementById("kontoModal");
+const kontoInloggad = document.getElementById("kontoInloggad");
+const kontoForm = document.getElementById("kontoForm");
+const kontoEpost = document.getElementById("kontoEpost");
+const kontoLosenord = document.getElementById("kontoLosenord");
+const kontoFel = document.getElementById("kontoFel");
+
+function uppdateraKontoChip() {
+  const anv = kontoAnvandare();
+  kontoKnapp.textContent = anv ? "👤 " + (anv.email || "").split("@")[0] : "👤 Logga in";
+}
+
+function visaKonto() {
+  const anv = kontoAnvandare();
+  kontoInloggad.classList.toggle("gömd", !anv);
+  kontoForm.classList.toggle("gömd", !!anv);
+  kontoFel.classList.add("gömd");
+  if (anv) document.getElementById("kontoEpostVisa").textContent = anv.email || "";
+  kontoModal.classList.remove("gömd");
+}
+function doljKonto() { kontoModal.classList.add("gömd"); }
+
+kontoKnapp.addEventListener("click", () => { klickLjud(); visaKonto(); });
+document.getElementById("kontoStang1").addEventListener("click", () => { klickLjud(); doljKonto(); });
+document.getElementById("kontoStang2").addEventListener("click", () => { klickLjud(); doljKonto(); });
+
+function kontoFelText(txt) {
+  kontoFel.textContent = txt;
+  kontoFel.classList.remove("gömd");
+}
+
+async function kontoForsok(skapa) {
+  const epost = kontoEpost.value.trim();
+  const losen = kontoLosenord.value;
+  if (!epost.includes("@")) { kontoFelText("Skriv en giltig e-postadress"); return; }
+  if (losen.length < 6) { kontoFelText("Lösenordet behöver minst 6 tecken"); return; }
+  kontoFel.classList.add("gömd");
+  try {
+    if (skapa) await kontoSkapa(epost, losen);
+    else await kontoLoggaIn(epost, losen);
+    await kontoEfterInloggning(skapa ? "Konto skapat – välkommen!" : "Inloggad!");
+  } catch (e) {
+    kontoFelText(e.message || "Något gick fel");
+  }
+}
+document.getElementById("kontoLoggaIn").addEventListener("click", () => { klickLjud(); kontoForsok(false); });
+document.getElementById("kontoSkapa").addEventListener("click", () => { klickLjud(); kontoForsok(true); });
+document.getElementById("kontoUt").addEventListener("click", async () => {
+  klickLjud();
+  await kontoLoggaUt();
+  for (let i = EGENA.length - 1; i >= 0; i--) if (EGENA[i].fjarran) EGENA.splice(i, 1);
+  byggEgna();
+  uppdateraKontoChip();
+  doljKonto();
+  toast("Utloggad");
+});
+
+async function kontoEfterInloggning(meddelande) {
+  doljKonto();
+  uppdateraKontoChip();
+  toast(meddelande + " " + (kontoAnvandare().email || ""));
+  if (vantarSparning) {
+    const { lat, fil } = vantarSparning;
+    vantarSparning = null;
+    await sparaNu(lat, fil);
+  }
+  await laddaBibliotek();
+}
+
+async function laddaBibliotek() {
+  if (!kontoAnvandare()) return;
+  try {
+    const nya = await bibliotekHamta();
+    for (let i = EGENA.length - 1; i >= 0; i--) if (EGENA[i].fjarran) EGENA.splice(i, 1);
+    EGENA.unshift(...nya);
+    byggEgna();
+    if (nya.length) toast(nya.length + " sparad" + (nya.length > 1 ? "e låtar" : " låt") + " i ditt bibliotek");
+  } catch (e) {
+    toast("Kunde inte hämta biblioteket: " + (e.message || e));
+  }
+}
+
+// ================================================================
 // SPELUPPLÄGG
 // ================================================================
 function startaSpel(lat) {
   nuvarandeLat = lat;
+  ljudStoppa();
+  const hastighet = HASTIGHETER[hastighetNyckel];
   banor = byggBanor(lat).map((n) => ({
-    ...n, tid: n.beat * (60 / (lat.bpm * HASTIGHETER[hastighetNyckel])), status: 0,
+    ...n,
+    tid: lat.egen ? n.beat / hastighet : n.beat * (60 / (lat.bpm * hastighet)),
+    status: 0,
   }));
-  secPerBeat = 60 / (lat.bpm * HASTIGHETER[hastighetNyckel]);
+  secPerBeat = lat.egen ? 0.5 / hastighet : 60 / (lat.bpm * hastighet);
   pxPerSec = hitY / LEDTID[lat.svårighet];
   poäng = 0; combo = 0; maksCombo = 0; hjärtan = 3;
   perf = 0; goda = 0; missade = 0; felTryck = 0;
@@ -173,6 +372,7 @@ function stangTutorial() {
 }
 
 function tillMeny() {
+  ljudStoppa();
   tillstand = "meny";
   document.getElementById("hud").classList.add("gömd");
   document.getElementById("resultat").classList.add("gömd");
@@ -210,7 +410,7 @@ function träff(lane) {
   läggRing(x, hitY, perfekt ? "#ffe27a" : "#ffffff");
   banaBlixt[bäst.bana] = 0.22;
 
-  ton(bäst.midi, { dur: secPerBeat * 2.2, vol: 0.85 });
+  ton(bäst.midi, { dur: secPerBeat * 2.2, vol: (nuvarandeLat && nuvarandeLat.egen) ? 0.32 : 0.85 });
   if (combo === 10 || combo === 25 || combo === 50) stjarnaLjud();
   return true;
 }
@@ -252,6 +452,7 @@ function kontrollaStjärnor() {
 function slutSpel(vinnare) {
   if (klar) return;
   klar = true;
+  ljudStoppa();
   tillstand = "resultat";
   spelKlar = vinnare;
   if (vinnare) kontrollaStjärnor();
@@ -324,6 +525,7 @@ function tryck(lane) {
       banaBlixt[lane] = 0.22;
       läggText(lane * (W / 4) + W / 8, hitY - tileH * 0.7, "START +100", "#ffe27a");
       tillstand = "spelar";
+      if (nuvarandeLat.egen) ljudSpelaBuffer(nuvarandeLat.buffer, HASTIGHETER[hastighetNyckel]);
     } else {
       ratTryck(lane);
     }
@@ -338,10 +540,16 @@ document.getElementById("tutOk").addEventListener("click", stangTutorial);
 document.getElementById("resIgen").addEventListener("click", () => { klickLjud(); startaSpel(nuvarandeLat); });
 document.getElementById("resMeny").addEventListener("click", () => { klickLjud(); tillMeny(); });
 
-// pausa tiden när fönstret göms
+// pausa tiden när fönstret göms (och ljudet med)
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && tillstand === "spelar") gomTid = performance.now();
-  else if (gomTid && tillstand === "spelar") { t0 += performance.now() - gomTid; gomTid = 0; }
+  if (document.hidden && tillstand === "spelar") {
+    gomTid = performance.now();
+    ljudPausa();
+  } else if (gomTid && tillstand === "spelar") {
+    t0 += performance.now() - gomTid;
+    gomTid = 0;
+    ljudFortsatt();
+  }
 });
 
 // ================================================================
@@ -524,4 +732,7 @@ function spella() {
 // ================================================================
 byggMeny();
 uppdateraHastighet();
+sessionLasa();
+uppdateraKontoChip();
+if (kontoAnvandare()) laddaBibliotek();
 requestAnimationFrame(spella);

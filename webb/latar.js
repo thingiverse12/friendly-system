@@ -243,6 +243,14 @@ const LATAR = [...RIKTIGA_LATAR, ...ALGORITMSKA_LATAR];
 
 // expandede noter (med repetition) + banankartläggning (pitch → bana)
 function byggBanor(lat) {
+  // egna inspelningar: "beat" = sekunder, banor förberäknade
+  if (lat.egen) {
+    return lat.tider.map((t, i) => ({
+      beat: t,
+      midi: [60, 64, 67, 72][lat.banor[i] % 4],
+      bana: lat.banor[i],
+    }));
+  }
   const ut = [];
   const längd = lat.noter.reduce((m, n) => Math.max(m, n[0]), 0) + 4;
   for (let o = 0; o < (lat.repetera || 1); o++) {

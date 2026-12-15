@@ -33,6 +33,12 @@
     <h1>✨ Magiska Rutor</h1>
     <p class="underrubrik">Tryck på rutorna i takt med musiken – D · F · J · K</p>
 
+    <div id="menyrad">
+      <button id="importKnapp" class="menyknapp primar">🎬 Importera film/ljud</button>
+      <button id="kontoKnapp" class="menyknapp">👤 Logga in</button>
+    </div>
+    <input type="file" id="filValjare" accept="video/*,audio/*" hidden>
+
     <div id="hastighetsrad">
       <span class="etikett">Tempo:</span>
       <div id="hastighet">
@@ -42,10 +48,56 @@
       </div>
     </div>
 
+    <section id="egnaBlock" class="gömd">
+      <h2>🎬 Dina inspelningar</h2>
+      <div id="egnaLatabrut"></div>
+    </section>
+
     <div id="latabrut"><!-- fylls av spel.js --></div>
 
-    <p class="fotnot">10 riktiga melodier + 10 algoritmiska låtar · från lätt till svår</p>
+    <p class="fotnot">10 riktiga melodier + 10 algoritmiska låtar + dina egna · från lätt till svår</p>
   </section>
+
+  <!-- ===================== IMPORT ===================== -->
+  <div id="importModal" class="gömd">
+    <div class="modal">
+      <div class="tomte">🎬</div>
+      <p id="importText">Kodar upp ljudet …</p>
+      <p id="importFel" class="felrad gömd"></p>
+      <div class="knappar">
+        <button id="importSpela" class="primar gömd">▶ Spela</button>
+        <button id="importSpara" class="gömd">💾 Spara i mitt bibliotek</button>
+        <button id="importStang">Stäng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== KONTO ===================== -->
+  <div id="kontoModal" class="gömd">
+    <div class="modal">
+      <h2>👤 Konto</h2>
+      <div id="kontoInloggad" class="gömd">
+        <p id="kontoEpostVisa" class="kontoepost"></p>
+        <p>Dina egna låtar sparas i molnet och följer med mellan enheter.</p>
+        <div class="knappar">
+          <button id="kontoUt" class="primar">Logga ut</button>
+          <button id="kontoStang1">Stäng</button>
+        </div>
+      </div>
+      <div id="kontoForm">
+        <input id="kontoEpost" type="email" placeholder="E-post" autocomplete="email">
+        <input id="kontoLosenord" type="password" placeholder="Lösenord (minst 6 tecken)">
+        <p id="kontoFel" class="felrad gömd"></p>
+        <div class="knappar">
+          <button id="kontoLoggaIn" class="primar">Logga in</button>
+          <button id="kontoSkapa">Skapa konto</button>
+          <button id="kontoStang2">Stäng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
 
   <!-- ===================== TUTORIAL ===================== -->
   <div id="tutorial" class="gömd">
@@ -80,6 +132,8 @@
 
   <script src="latar.js"></script>
   <script src="ljud.js"></script>
+  <script src="egen.js"></script>
+  <script src="konto.js"></script>
   <script src="spel.js"></script>
 </body>
 </html>
