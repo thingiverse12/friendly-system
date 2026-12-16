@@ -242,7 +242,7 @@ canvas#spel {
 .fotnot { text-align: center; margin-top: 26px; font-size: 13px; opacity: 0.7; }
 
 /* ===================== MODAL (tutorial + resultat) ===================== */
-#tutorial, #resultat {
+#tutorial, #resultat, #importModal, #kontoModal {
   position: fixed; inset: 0; z-index: 20;
   display: grid; place-items: center;
   background: rgba(15,12,40,0.66);
